@@ -151,6 +151,7 @@ namespace TraderLife.UI
             double tp = tpDist > 0 ? entry + (int)side * tpDist : 0;
             string err;
             var pos = S.Trading.OpenMarket(S.Market, _symbol, side, _lots, sl, tp, out err);
+            if (pos != null) SoundFx.Coin(); else SoundFx.Error();
             _gm.Toast(pos != null ? (side == Side.Buy ? "BUY " : "SELL ") + _lots.ToString("F2") + " " + _symbol + " opened" : "⚠️ " + err);
             _gm.SaveGame();
             Refresh();

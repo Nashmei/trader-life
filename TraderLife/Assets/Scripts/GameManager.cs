@@ -34,10 +34,20 @@ namespace TraderLife
                 es.transform.SetParent(transform, false);
             }
 
+            // Room and UI build independently: a failure in one must never
+            // blank the whole game (a stripped-shader crash here once left
+            // only the camera's blue background on device).
             Room = new GameObject("RoomBuilder").AddComponent<RoomBuilder>();
             Room.transform.SetParent(transform, false);
-            Room.Build();
-            Room.RefreshUpgrades(Session);
+            try
+            {
+                Room.Build();
+                Room.RefreshUpgrades(Session);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+            }
 
             var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
@@ -55,7 +65,14 @@ namespace TraderLife
 
             Ui = new GameObject("UIManager").AddComponent<UIManager>();
             Ui.transform.SetParent(transform, false);
-            Ui.Build(this, safe.transform);
+            try
+            {
+                Ui.Build(this, safe.transform);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+            }
 
             Toast("Welcome to TRADER LIFE! Tap the computer to trade 📈");
         }
@@ -128,6 +145,7 @@ namespace TraderLife
 
         public void Toast(string message)
         {
+            SoundFx.Pop();
             if (Ui != null) Ui.ShowToast(message);
         }
 
@@ -178,6 +196,7 @@ namespace TraderLife
                 var inter = hit.collider.GetComponentInParent<Interactable>();
                 if (inter != null)
                 {
+                    SoundFx.Tap();
                     Room.Select(inter);
                     Ui.OpenObject(inter.Id);
                 }

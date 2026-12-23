@@ -47,14 +47,42 @@ namespace TraderLife
         private Interactable _selected;
 
         // ---------------------------------------------------------------- mats
+        private static Shader _roomShader;
+
+        // Shader.Find returns null in a player build if no asset references
+        // the shader (it gets stripped) — that exact bug blanked the game to
+        // a blue screen on device. Standard is also pinned in GraphicsSettings
+        // Always Included Shaders; this fallback chain is belt-and-braces so
+        // a missing shader can never kill room building again.
+        private static Shader RoomShader()
+        {
+            if (_roomShader != null) return _roomShader;
+            string[] candidates = { "Standard", "Legacy Shaders/Diffuse", "Unlit/Color", "Hidden/Internal-Colored" };
+            foreach (var name in candidates)
+            {
+                _roomShader = Shader.Find(name);
+                if (_roomShader != null) break;
+            }
+            if (_roomShader == null)
+            {
+                var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var renderer = probe.GetComponent<MeshRenderer>();
+                if (renderer != null && renderer.sharedMaterial != null)
+                    _roomShader = renderer.sharedMaterial.shader;
+                Object.Destroy(probe);
+            }
+            return _roomShader;
+        }
+
         private Material Mat(string key, Color color, float emission = 0f)
         {
             Material m;
             if (_mats.TryGetValue(key, out m)) return m;
-            m = new Material(Shader.Find("Standard"));
-            m.color = color;
-            m.SetFloat("_Glossiness", 0.25f);
-            if (emission > 0f)
+            var shader = RoomShader();
+            m = shader != null ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
+            if (m.HasProperty("_Color")) m.color = color;
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.25f);
+            if (emission > 0f && m.HasProperty("_EmissionColor"))
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", color * emission);
@@ -167,9 +195,9 @@ namespace TraderLife
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = C(0.55f, 0.75f, 0.92f);
-            cam.fieldOfView = 34f;
-            camGo.transform.position = new Vector3(10.5f, 9.5f, 10.5f);
+            cam.backgroundColor = C(0.42f, 0.68f, 0.92f);
+            cam.fieldOfView = 31f;
+            camGo.transform.position = new Vector3(9.6f, 8.6f, 9.6f);
             camGo.transform.LookAt(new Vector3(0, 0.6f, 0));
             camGo.AddComponent<AudioListener>();
 
@@ -177,7 +205,8 @@ namespace TraderLife
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = C(1f, 0.93f, 0.82f);
-            sun.intensity = 1.15f;
+            sun.intensity = 1.25f;
+            sun.shadowStrength = 0.75f;
             sun.shadows = LightShadows.Soft;
             sunGo.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
 
@@ -190,7 +219,7 @@ namespace TraderLife
             lampGo.transform.position = new Vector3(0, 3.4f, 0.5f);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = C(0.62f, 0.66f, 0.75f);
+            RenderSettings.ambientLight = C(0.70f, 0.70f, 0.78f);
         }
 
         private void BuildRoomShell()
@@ -198,8 +227,13 @@ namespace TraderLife
             var root = new GameObject("Room").transform;
             root.SetParent(transform, false);
 
+            // Dollhouse base slab + soft ground disc so the room sits in the
+            // scene instead of floating on the background color.
+            Box(root, "BaseSlab", new Vector3(0, -0.32f, 0), new Vector3(8.7f, 0.45f, 8.7f), Mat("base", C(0.36f, 0.42f, 0.58f)));
+            Cyl(root, "Ground", new Vector3(0, -0.62f, 0), new Vector3(24f, 0.12f, 24f), Mat("ground", C(0.42f, 0.72f, 0.52f)));
+
             // Floor: warm wood planks
-            var floorMats = new[] { Mat("wood1", C(0.78f, 0.58f, 0.38f)), Mat("wood2", C(0.72f, 0.52f, 0.33f)) };
+            var floorMats = new[] { Mat("wood1", C(0.82f, 0.64f, 0.44f)), Mat("wood2", C(0.76f, 0.57f, 0.38f)) };
             for (int i = 0; i < 8; i++)
                 Box(root, "Plank", new Vector3(-3.5f + i, -0.05f, 0), new Vector3(1f, 0.1f, 8f), floorMats[i % 2]);
 
@@ -453,7 +487,7 @@ namespace TraderLife
             var ch = new GameObject("Trader");
             ch.transform.SetParent(transform, false);
             ch.transform.localPosition = new Vector3(0.3f, 0, 0.4f);
-            ch.transform.rotation = Quaternion.Euler(0, 180f, 0); // face desk/camera-ish
+            ch.transform.rotation = Quaternion.Euler(0, 35f, 0); // face the camera
             _character = ch.transform;
             var skin = Mat("skin", C(0.96f, 0.76f, 0.60f));
             // Legs + shoes

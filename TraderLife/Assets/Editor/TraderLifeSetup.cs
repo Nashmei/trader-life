@@ -95,6 +95,8 @@ namespace TraderLife.Editor
 
         public static bool BuildIOS(string outputPath)
         {
+            TraderLifeFixTools.PinRequiredShaders();
+            TraderLifeFixTools.ApplyBranding();
             ApplyProjectSettings();
             EnsureMainScene();
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);

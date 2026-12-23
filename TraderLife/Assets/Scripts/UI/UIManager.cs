@@ -57,7 +57,7 @@ namespace TraderLife.UI
             UiFactory.Place(UiFactory.Rect(_clockText.gameObject), 0.46f, 0, 0.63f, 1);
 
             // Speed controls
-            string[] speeds = { "⏸", "▶ 1x", "⏩ 4x", "🚀 16x" };
+            string[] speeds = { "II", "1x", "4x", "16x" };
             double[] values = { 0, 1, 4, 16 };
             for (int i = 0; i < speeds.Length; i++)
             {
@@ -66,19 +66,21 @@ namespace TraderLife.UI
                                       () => { _gm.Session.SpeedMultiplier = v; RefreshHud(); }, 22);
                 UiFactory.Place(UiFactory.Rect(b.gameObject), 0.635f + i * 0.062f, 0.16f, 0.635f + (i + 1) * 0.062f - 0.006f, 0.84f);
             }
-            var phoneBtn = UiFactory.Btn(top.transform, "📱 Phone", Theme.Blue, () => Phone.Show(), 24);
+            var phoneBtn = UiFactory.Btn(top.transform, "Phone", Theme.Blue, () => Phone.Show(), 24);
             UiFactory.Place(UiFactory.Rect(phoneBtn.gameObject), 0.89f, 0.14f, 0.99f, 0.86f);
 
             // Stat bars (left, under HUD)
             var stats = UiFactory.Panel(root, "Stats", new Color(0.08f, 0.09f, 0.14f, 0.78f));
             UiFactory.Place(UiFactory.Rect(stats), 0, 1, 0.245f, 1, 10, -86 - 150, 0, 96);
-            _energyBar = StatRow(stats.transform, 0, "⚡ Energy", new Color(1f, 0.78f, 0.25f), out _energyText);
-            _foodBar = StatRow(stats.transform, 1, "🍔 Food", new Color(0.45f, 0.85f, 0.45f), out _foodText);
-            _moodBar = StatRow(stats.transform, 2, "😊 Mood", new Color(0.55f, 0.70f, 1f), out _moodText);
+            _energyBar = StatRow(stats.transform, 0, "Energy", new Color(1f, 0.78f, 0.25f), out _energyText);
+            _foodBar = StatRow(stats.transform, 1, "Food", new Color(0.45f, 0.85f, 0.45f), out _foodText);
+            _moodBar = StatRow(stats.transform, 2, "Mood", new Color(0.55f, 0.70f, 1f), out _moodText);
 
-            _hintText = UiFactory.Label(root, "Tap the computer to trade • phone for bank/shop • bed to sleep • fridge to eat",
-                                        23, new Color(1f, 1f, 1f, 0.92f), TextAnchor.MiddleCenter, true);
-            UiFactory.Place(UiFactory.Rect(_hintText.gameObject), 0.2f, 0, 0.8f, 0.055f);
+            var hintPanel = UiFactory.Panel(root, "Hint", new Color(0.08f, 0.09f, 0.14f, 0.72f));
+            UiFactory.Place(UiFactory.Rect(hintPanel), 0.24f, 0.008f, 0.76f, 0.058f);
+            _hintText = UiFactory.Label(hintPanel.transform, "Tap the computer to trade - phone for bank/shop - bed to sleep - fridge to eat",
+                                        22, new Color(1f, 1f, 1f, 0.95f), TextAnchor.MiddleCenter, true);
+            UiFactory.Place(UiFactory.Rect(_hintText.gameObject), 0, 0, 1, 1);
         }
 
         private Image StatRow(Transform parent, int index, string label, Color color, out Text valueText)
