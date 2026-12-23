@@ -1,0 +1,117 @@
+# TRADER LIFE — unsigned iOS IPA via GitHub Actions (macOS runner).
+#
+# No Apple Developer paid account, no signing certificate, no provisioning
+# profile is used anywhere in this workflow. The output IPA is UNSIGNED and
+# is NOT installable until the owner signs it with his own certificate
+# (e.g. ESign on the iPhone).
+#
+# Unity license: Unity Personal is free for eligible users. GameCI activates
+# it on the runner from repo secrets, per Unity/GameCI's official method:
+#   UNITY_LICENSE  = contents of the Unity_lic.ulf file from an activated
+#                    Unity Hub / Unity CLI Personal license
+#   UNITY_EMAIL    = Unity ID email
+#   UNITY_PASSWORD = Unity ID password
+# Secrets live only in GitHub repo Settings -> Secrets and variables ->
+# Actions. Never commit them. Public repos get free macOS runner minutes.
+name: iOS Build (unsigned IPA)
+on:
+  workflow_dispatch: {}
+  release:
+    types: [published]
+jobs:
+  build-ios:
+    name: Unity 2022.3 -> Xcode -> unsigned IPA
+    runs-on: macos-14
+    env:
+      TRADERLIFE_BUILD_PATH: ${{ github.workspace }}/build/ios-xcode
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: TraderLife/Library
+          key: Library-iOS-${{ hashFiles('TraderLife/Packages/manifest.json') }}
+          restore-keys: Library-iOS-
+
+      - name: Build Unity iOS Xcode project (batch mode)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 2022.3.45f1
+          targetPlatform: iOS
+          projectPath: TraderLife
+          buildMethod: TraderLife.Editor.TraderLifeSetup.BuildIOSFromCommandLine
+          allowDirtyBuild: true
+
+      - name: Build unsigned .app with Xcode
+        run: |
+          set -euo pipefail
+          ls build/ios-xcode
+          xcodebuild \
+            -project build/ios-xcode/Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build/xcodebuild.log
+
+      - name: Package TraderLife-unsigned.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/derived/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "Built app: $APP_PATH"
+          test -n "$APP_PATH"
+          bash build/package-unsigned-ipa.sh "$APP_PATH" TraderLife-unsigned.ipa
+
+      - name: Verify IPA structure
+        run: |
+          set -euo pipefail
+          test -s TraderLife-unsigned.ipa
+          unzip -l TraderLife-unsigned.ipa | head -40
+          unzip -l TraderLife-unsigned.ipa | grep -E 'Payload/[^/]+\.app/Info\.plist'
+          if unzip -l TraderLife-unsigned.ipa | grep -q '_CodeSignature'; then
+            echo "ERROR: IPA contains a code signature; expected unsigned."
+            exit 1
+          fi
+          if unzip -l TraderLife-unsigned.ipa | grep -q 'embedded.mobileprovision'; then
+            echo "ERROR: IPA contains a provisioning profile; expected none."
+            exit 1
+          fi
+          rm -rf build/verify && mkdir -p build/verify
+          unzip -q TraderLife-unsigned.ipa -d build/verify
+          APP_DIR="$(find build/verify/Payload -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          test -n "$APP_DIR"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_DIR/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_DIR/Info.plist"
+          ls -lh TraderLife-unsigned.ipa
+          echo "Unsigned IPA verified: Payload/*.app present, no signature, no profile." >> "$GITHUB_STEP_SUMMARY"
+          ls -lh TraderLife-unsigned.ipa >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TraderLife-unsigned.ipa
+          path: TraderLife-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/xcodebuild.log
+            build/ios-xcode/*.log
+          if-no-files-found: ignore
