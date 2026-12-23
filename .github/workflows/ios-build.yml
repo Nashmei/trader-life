@@ -39,23 +39,23 @@ jobs:
 
           curl --fail --location --retry 3 --retry-all-errors \
             -o build/parts/part-00 \
-            "https://muse.ai/files/1494279413774055/1771974877899614/j3w2o10elbr9viq085ymk2il/part-00"
+            "https://muse.ai/files/1494279413774055/2670577233381223/uhfk2obhtrnbfz27o5palf37/part-00"
 
           curl --fail --location --retry 3 --retry-all-errors \
             -o build/parts/part-01 \
-            "https://muse.ai/files/1494279413774055/1532367535623168/gd6gy3zs5vm3ifs8rhd6m8xh/part-01"
+            "https://muse.ai/files/1494279413774055/2603932456774733/ebc9rfh8ng0krypadu96qjt1/part-01"
 
           curl --fail --location --retry 3 --retry-all-errors \
             -o build/parts/part-02 \
-            "https://muse.ai/files/1494279413774055/1184449777660060/b61060eb0kkushtwam5vra8c/part-02"
+            "https://muse.ai/files/1494279413774055/1713878287129835/tayfrf95tb7el43e259w0o71/part-02"
 
           curl --fail --location --retry 3 --retry-all-errors \
             -o build/parts/part-03 \
-            "https://muse.ai/files/1494279413774055/1846102860001532/w13scnszm4q4j18lkqswbby3/part-03"
+            "https://muse.ai/files/1494279413774055/2003958464098527/si6b1tck3xo1aeab3zl2vvnt/part-03"
 
           curl --fail --location --retry 3 --retry-all-errors \
             -o build/parts/part-04 \
-            "https://muse.ai/files/1494279413774055/1205674062020413/pm36im4xvkag2kztd4jb6poz/part-04"
+            "https://muse.ai/files/1494279413774055/932533483219139/u802m4t8d0mm8nko6zvxl434/part-04"
 
           for i in 00 01 02 03 04; do
             test -s "build/parts/part-$i"
@@ -70,7 +70,7 @@ jobs:
 
           echo "Checking SHA256..."
 
-          echo "9c99728463476b29772c91ecbd1f54354f51cfaf8c88cc878e27d5c0c602baf7  build/TraderLife-Xcode-Project.zip" \
+          echo "2134f7c7d4214728ac2fc731be74a5371df4b9503a778c24f1d85127c82a999c  build/TraderLife-Xcode-Project.zip" \
             | shasum -a 256 -c -
 
           unzip -q build/TraderLife-Xcode-Project.zip -d build
