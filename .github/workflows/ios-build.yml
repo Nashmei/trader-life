@@ -1,18 +1,16 @@
-# TRADER LIFE — unsigned iOS IPA via GitHub Actions (macOS runner).
+# TRADER LIFE — unsigned iOS IPA on a macOS runner.
 #
-# No Apple Developer paid account, no signing certificate, no provisioning
-# profile is used anywhere in this workflow. The output IPA is UNSIGNED and
-# is NOT installable until the owner signs it with his own certificate
-# (e.g. ESign on the iPhone).
+# The Unity iOS Xcode project was already exported with a licensed Unity
+# Personal editor (2022.3.45f1) outside CI, so this workflow needs NO Unity
+# license, NO Apple Developer account, NO signing certificate and NO
+# provisioning profile. It only runs xcodebuild unsigned and packages
+# Payload/*.app into TraderLife-unsigned.ipa.
 #
-# Unity license: Unity Personal is free for eligible users. GameCI activates
-# it on the runner from repo secrets, per Unity/GameCI's official method:
-#   UNITY_LICENSE  = contents of the Unity_lic.ulf file from an activated
-#                    Unity Hub / Unity CLI Personal license
-#   UNITY_EMAIL    = Unity ID email
-#   UNITY_PASSWORD = Unity ID password
-# Secrets live only in GitHub repo Settings -> Secrets and variables ->
-# Actions. Never commit them. Public repos get free macOS runner minutes.
+# The IPA is UNSIGNED and NOT installable until the owner signs it with his
+# own certificate (e.g. ESign on the iPhone).
+#
+# The exported Xcode project (189 MB zip, split into 5 parts) is hosted on
+# temporary file storage expiring 2026-12-25; re-export/re-upload after that.
 name: iOS Build (unsigned IPA)
 on:
   workflow_dispatch: {}
@@ -23,50 +21,39 @@ on:
       - "v*"
 permissions:
   contents: read
-
 jobs:
   build-ios:
-    name: Unity 2022.3 -> Xcode -> unsigned IPA
+    name: Xcode -> unsigned IPA
     runs-on: macos-14
     timeout-minutes: 90
-    env:
-      TRADERLIFE_BUILD_PATH: ${{ github.workspace }}/build/ios-xcode
     steps:
-      - name: Checkout
+      - name: Checkout (packaging script)
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: TraderLife/Library
-          key: Library-iOS-${{ hashFiles('TraderLife/Packages/manifest.json') }}
-          restore-keys: Library-iOS-
-
-      - name: Build Unity iOS Xcode project (batch mode)
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          unityVersion: 2022.3.45f1
-          targetPlatform: iOS
-          projectPath: TraderLife
-          buildMethod: TraderLife.Editor.TraderLifeSetup.BuildIOSFromCommandLine
-          allowDirtyBuild: true
+      - name: Download exported Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p build/parts
+          curl -fL -o build/parts/part-00 "https://muse.ai/files/1494279413774055/1771974877899614/j3w2o10elbr9viq085ymk2il/part-00"
+          curl -fL -o build/parts/part-01 "https://muse.ai/files/1494279413774055/1532367535623168/gd6gy3zs5vm3ifs8rhd6m8xh/part-01"
+          curl -fL -o build/parts/part-02 "https://muse.ai/files/1494279413774055/1184449777660060/b61060eb0kkushtwam5vra8c/part-02"
+          curl -fL -o build/parts/part-03 "https://muse.ai/files/1494279413774055/1846102860001532/w13scnszm4q4j18lkqswbby3/part-03"
+          curl -fL -o build/parts/part-04 "https://muse.ai/files/1494279413774055/1205674062020413/pm36im4xvkag2kztd4jb6poz/part-04"
+          cat build/parts/part-* > build/TraderLife-Xcode-Project.zip
+          echo "9c99728463476b29772c91ecbd1f54354f51cfaf8c88cc878e27d5c0c602baf7  build/TraderLife-Xcode-Project.zip" | shasum -a 256 -c -
+          unzip -q build/TraderLife-Xcode-Project.zip -d build
+          ls build/ios-xcode
+          test -d build/ios-xcode/Unity-iPhone.xcodeproj
 
       - name: Build unsigned .app with Xcode
         run: |
           set -euo pipefail
-          ls build/ios-xcode
           xcodebuild \
             -project build/ios-xcode/Unity-iPhone.xcodeproj \
             -scheme Unity-iPhone \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build/derived \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -119,7 +106,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
-          path: |
-            build/xcodebuild.log
-            build/ios-xcode/*.log
+          path: build/xcodebuild.log
           if-no-files-found: ignore
+          retention-days: 7
