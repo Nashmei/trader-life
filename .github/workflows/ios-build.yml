@@ -24,7 +24,7 @@ permissions:
 jobs:
   build-ios:
     name: Xcode -> unsigned IPA
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - name: Checkout (packaging script)
