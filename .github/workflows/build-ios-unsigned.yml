@@ -1,0 +1,71 @@
+# Step 2: build TraderLife-unsigned.ipa on a macOS runner.
+# Prerequisite: repo secret UNITY_LICENSE (contents of your .ulf file).
+# Run manually: Actions -> "Build iOS (unsigned IPA)" -> Run workflow.
+# Download the TraderLife-unsigned.ipa artifact, then sign it yourself
+# with your own certificate. No signing identity is embedded by this build.
+name: Build iOS (unsigned IPA)
+on:
+  workflow_dispatch: {}
+jobs:
+  build-ios:
+    name: Unity iOS -> unsigned IPA
+    runs-on: macos-14
+    env:
+      TRADERLIFE_BUILD_PATH: ${{ github.workspace }}/build/ios-xcode
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: TraderLife/Library
+          key: Library-iOS-${{ hashFiles('TraderLife/Packages/manifest.json') }}
+          restore-keys: Library-iOS-
+
+      - name: Build Unity iOS Xcode project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 2022.3.45f1
+          targetPlatform: iOS
+          projectPath: TraderLife
+          buildMethod: TraderLife.Editor.TraderLifeSetup.BuildIOSFromCommandLine
+          allowDirtyBuild: true
+
+      - name: Build unsigned .app with Xcode
+        run: |
+          set -euo pipefail
+          ls build/ios-xcode
+          xcodebuild \
+            -project build/ios-xcode/Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package TraderLife-unsigned.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/derived/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "Built app: $APP_PATH"
+          test -n "$APP_PATH"
+          bash build/package-unsigned-ipa.sh "$APP_PATH" TraderLife-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TraderLife-unsigned.ipa
+          path: TraderLife-unsigned.ipa
+          if-no-files-found: error
