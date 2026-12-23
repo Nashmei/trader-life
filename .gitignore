@@ -1,0 +1,14 @@
+# Unity
+TraderLife/Library/
+TraderLife/Temp/
+TraderLife/Logs/
+TraderLife/UserSettings/
+TraderLife/Builds/
+build/ios-xcode/
+build/derived/
+*.ipa
+# .NET tests
+Tests/bin/
+Tests/obj/
+# OS
+.DS_Store
