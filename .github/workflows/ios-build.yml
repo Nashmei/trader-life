@@ -1,53 +1,86 @@
-# TRADER LIFE — unsigned iOS IPA on a macOS runner.
-#
-# The Unity iOS Xcode project was already exported with a licensed Unity
-# Personal editor (2022.3.45f1) outside CI, so this workflow needs NO Unity
-# license, NO Apple Developer account, NO signing certificate and NO
-# provisioning profile. It only runs xcodebuild unsigned and packages
-# Payload/*.app into TraderLife-unsigned.ipa.
-#
-# The IPA is UNSIGNED and NOT installable until the owner signs it with his
-# own certificate (e.g. ESign on the iPhone).
-#
-# The exported Xcode project (189 MB zip, split into 5 parts) is hosted on
-# temporary file storage expiring 2026-12-25; re-export/re-upload after that.
 name: iOS Build (unsigned IPA)
+
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
   release:
     types: [published]
   push:
     tags:
       - "v*"
+
 permissions:
   contents: read
+
+concurrency:
+  group: ios-unsigned-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios:
     name: Xcode -> unsigned IPA
     runs-on: macos-15
     timeout-minutes: 90
+
     steps:
-      - name: Checkout (packaging script)
+      - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate packaging script
+        run: |
+          set -euo pipefail
+          test -f build/package-unsigned-ipa.sh
+          chmod +x build/package-unsigned-ipa.sh
 
       - name: Download exported Xcode project
         run: |
           set -euo pipefail
+
           mkdir -p build/parts
-          curl -fL -o build/parts/part-00 "https://muse.ai/files/1494279413774055/1771974877899614/j3w2o10elbr9viq085ymk2il/part-00"
-          curl -fL -o build/parts/part-01 "https://muse.ai/files/1494279413774055/1532367535623168/gd6gy3zs5vm3ifs8rhd6m8xh/part-01"
-          curl -fL -o build/parts/part-02 "https://muse.ai/files/1494279413774055/1184449777660060/b61060eb0kkushtwam5vra8c/part-02"
-          curl -fL -o build/parts/part-03 "https://muse.ai/files/1494279413774055/1846102860001532/w13scnszm4q4j18lkqswbby3/part-03"
-          curl -fL -o build/parts/part-04 "https://muse.ai/files/1494279413774055/1205674062020413/pm36im4xvkag2kztd4jb6poz/part-04"
-          cat build/parts/part-* > build/TraderLife-Xcode-Project.zip
-          echo "9c99728463476b29772c91ecbd1f54354f51cfaf8c88cc878e27d5c0c602baf7  build/TraderLife-Xcode-Project.zip" | shasum -a 256 -c -
+
+          curl --fail --location --retry 3 --retry-all-errors \
+            -o build/parts/part-00 \
+            "https://muse.ai/files/1494279413774055/1771974877899614/j3w2o10elbr9viq085ymk2il/part-00"
+
+          curl --fail --location --retry 3 --retry-all-errors \
+            -o build/parts/part-01 \
+            "https://muse.ai/files/1494279413774055/1532367535623168/gd6gy3zs5vm3ifs8rhd6m8xh/part-01"
+
+          curl --fail --location --retry 3 --retry-all-errors \
+            -o build/parts/part-02 \
+            "https://muse.ai/files/1494279413774055/1184449777660060/b61060eb0kkushtwam5vra8c/part-02"
+
+          curl --fail --location --retry 3 --retry-all-errors \
+            -o build/parts/part-03 \
+            "https://muse.ai/files/1494279413774055/1846102860001532/w13scnszm4q4j18lkqswbby3/part-03"
+
+          curl --fail --location --retry 3 --retry-all-errors \
+            -o build/parts/part-04 \
+            "https://muse.ai/files/1494279413774055/1205674062020413/pm36im4xvkag2kztd4jb6poz/part-04"
+
+          for i in 00 01 02 03 04; do
+            test -s "build/parts/part-$i"
+          done
+
+          cat build/parts/part-00 \
+              build/parts/part-01 \
+              build/parts/part-02 \
+              build/parts/part-03 \
+              build/parts/part-04 \
+              > build/TraderLife-Xcode-Project.zip
+
+          echo "Checking SHA256..."
+
+          echo "9c99728463476b29772c91ecbd1f54354f51cfaf8c88cc878e27d5c0c602baf7  build/TraderLife-Xcode-Project.zip" \
+            | shasum -a 256 -c -
+
           unzip -q build/TraderLife-Xcode-Project.zip -d build
-          ls build/ios-xcode
+
           test -d build/ios-xcode/Unity-iPhone.xcodeproj
 
-      - name: Build unsigned .app with Xcode
+      - name: Build unsigned app
         run: |
           set -euo pipefail
+
           xcodebuild \
             -project build/ios-xcode/Unity-iPhone.xcodeproj \
             -scheme Unity-iPhone \
@@ -61,42 +94,91 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build 2>&1 | tee build/xcodebuild.log
 
-      - name: Package TraderLife-unsigned.ipa
+      - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP_PATH="$(find build/derived/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
-          echo "Built app: $APP_PATH"
-          test -n "$APP_PATH"
-          bash build/package-unsigned-ipa.sh "$APP_PATH" TraderLife-unsigned.ipa
 
-      - name: Verify IPA structure
+          APP_PATH="$(find build/derived/Build/Products \
+            -maxdepth 3 \
+            -type d \
+            -name '*.app' \
+            -print -quit)"
+
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app was generated."
+            exit 1
+          fi
+
+          echo "Built app: $APP_PATH"
+
+          bash build/package-unsigned-ipa.sh \
+            "$APP_PATH" \
+            TraderLife-unsigned.ipa
+
+          test -s TraderLife-unsigned.ipa
+
+      - name: Verify IPA
         run: |
           set -euo pipefail
+
           test -s TraderLife-unsigned.ipa
-          unzip -l TraderLife-unsigned.ipa | head -40
-          unzip -l TraderLife-unsigned.ipa | grep -E 'Payload/[^/]+\.app/Info\.plist'
+
+          echo "IPA contents:"
+          unzip -l TraderLife-unsigned.ipa | sed -n '1,40p'
+
+          unzip -l TraderLife-unsigned.ipa \
+            | grep -E 'Payload/[^/]+\.app/Info\.plist'
+
           if unzip -l TraderLife-unsigned.ipa | grep -q '_CodeSignature'; then
-            echo "ERROR: IPA contains a code signature; expected unsigned."
+            echo "ERROR: Unexpected code signature."
             exit 1
           fi
+
           if unzip -l TraderLife-unsigned.ipa | grep -q 'embedded.mobileprovision'; then
-            echo "ERROR: IPA contains a provisioning profile; expected none."
+            echo "ERROR: Unexpected provisioning profile."
             exit 1
           fi
-          rm -rf build/verify && mkdir -p build/verify
+
+          rm -rf build/verify
+          mkdir -p build/verify
+
           unzip -q TraderLife-unsigned.ipa -d build/verify
-          APP_DIR="$(find build/verify/Payload -maxdepth 1 -name '*.app' -type d | head -n 1)"
+
+          APP_DIR="$(find build/verify/Payload \
+            -maxdepth 1 \
+            -type d \
+            -name '*.app' \
+            -print -quit)"
+
           test -n "$APP_DIR"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_DIR/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_DIR/Info.plist"
+          test -f "$APP_DIR/Info.plist"
+
+          echo "Bundle ID:"
+          /usr/libexec/PlistBuddy \
+            -c 'Print :CFBundleIdentifier' \
+            "$APP_DIR/Info.plist"
+
+          echo "App Version:"
+          /usr/libexec/PlistBuddy \
+            -c 'Print :CFBundleShortVersionString' \
+            "$APP_DIR/Info.plist"
+
           ls -lh TraderLife-unsigned.ipa
-          echo "Unsigned IPA verified: Payload/*.app present, no signature, no profile." >> "$GITHUB_STEP_SUMMARY"
-          ls -lh TraderLife-unsigned.ipa >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            echo "## Trader Life iOS Build"
+            echo ""
+            echo "Unsigned IPA successfully generated."
+            echo ""
+            echo "Signing: Disabled"
+            echo "Provisioning: Not included"
+            ls -lh TraderLife-unsigned.ipa
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: TraderLife-unsigned.ipa
+          name: TraderLife-unsigned-IPA
           path: TraderLife-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
@@ -105,7 +187,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs
+          name: TraderLife-build-logs
           path: build/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 7
